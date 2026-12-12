@@ -1,31 +1,31 @@
 # Flow
 
-Flow 是一个按项目组织时间的个人规划工具，结合日历、任务、截止事项、备忘录和番茄钟。支持本地运行，也支持使用 Vercel 与 Supabase 部署。
+Flow is a project-based personal planner that brings calendars, tasks, deadlines, memos, and a Pomodoro timer into one workspace. Run it locally or deploy it with Vercel and Supabase.
 
-## 功能
+## Features
 
-- 日视图按项目安排任务，支持展开多个子项目；周视图查看整体安排。
-- 任务、项目、子项目、截止事项和备忘录的编辑与删除。
-- 截止事项倒计时、备忘录置顶、明暗主题和当前时间指示线。
-- 可配置时间范围、番茄钟时长及提醒；系统通知受浏览器权限与后台运行条件影响。
-- 用户口令登录，各用户独立保存工作空间，版本检查避免静默覆盖。
-- Google Calendar 本地只读试接入；尚不支持 Outlook、双向同步或云端日历连接。
+- Plan tasks by project in Day view, expand subproject columns, and see your overall schedule in Week view.
+- Create, edit, and delete tasks, projects, subprojects, deadlines, and memos.
+- Track deadline countdowns, pin memos, switch between light and dark themes, and follow a current-time indicator.
+- Customize visible calendar hours, Pomodoro durations, and reminders. System notifications depend on browser permissions and background execution.
+- Sign in with a user-specific access token. Workspaces are isolated by user, with revision checks to prevent silent overwrites.
+- Try a local, read-only Google Calendar integration. Outlook, two-way sync, and cloud calendar connections are not yet supported.
 
-## 本地运行
+## Run locally
 
-需要 Python 3.9+。本地运行只使用标准库，无需安装 Python 依赖。
+Requires Python 3.9+. The local server uses only the Python standard library; no Python packages need to be installed.
 
 ```sh
 cp .env.example .env
 ```
 
-编辑 `.env`，为 `FLOW_USERS` 设置自己的随机口令。可以用以下命令生成：
+Edit `.env` and set your own random access token in `FLOW_USERS`. Generate one with:
 
 ```sh
 python3 -c 'import secrets; print(secrets.token_urlsafe(32))'
 ```
 
-服务器不会自动加载 `.env`。在 macOS / Linux 的项目终端中加载自己编辑的配置并启动：
+The server does not load `.env` automatically. In a macOS or Linux terminal, load your configuration from the project directory and start the server:
 
 ```sh
 set -a
@@ -34,30 +34,34 @@ set +a
 python3 server.py
 ```
 
-打开 http://127.0.0.1:8000 ，输入配置的口令登录。不要使用 `python3 -m http.server`，它不提供 API。默认仅监听本机，可通过 `--port`、`--host`、`--db` 调整。未配置 `FLOW_USERS` 时会启用源码内公开的本地演示账号（如 `flow-demo`）；演示口令不得用于公开服务。
+Open http://127.0.0.1:8000 and sign in with your configured token. Use `server.py` to serve both the app and its API; `python3 -m http.server` does not provide the required API. The server listens on localhost by default. Use `--port`, `--host`, or `--db` to customize it.
 
-## 架构与数据
+If `FLOW_USERS` is unset, the server enables the public local demo accounts defined in the source, such as `flow-demo`. Never use demo tokens for a publicly accessible service.
 
-- 前端：原生 HTML、CSS、JavaScript，无前端构建依赖。
-- 本地后端：Python `ThreadingHTTPServer` 与 SQLite。
-- 云端：Vercel Python Function、Supabase PostgreSQL 与 psycopg。
+## Architecture and storage
 
-首次启动创建空的 `data/flow.sqlite3`，没有示例业务数据。SQLite 按用户存储项目、任务、备忘录、截止事项、设置和版本号；本地口令只保存 SHA-256 摘要。每次保存以事务更新整个工作空间，版本不匹配返回 409。浏览器 localStorage 用于记住登录口令，使用共享设备时请退出登录。
+- **Frontend:** vanilla HTML, CSS, and JavaScript, with no frontend build dependencies.
+- **Local backend:** Python `ThreadingHTTPServer` and SQLite.
+- **Cloud deployment:** a Vercel Python Function, Supabase PostgreSQL, and psycopg.
 
-旧版数据库升级时会备份原数据库并保留原始表。重启不会清空数据。备份与恢复请先停止服务，再复制或替换数据库文件。数据库、备份和密钥均不应提交到 GitHub。
+The first local run creates an empty `data/flow.sqlite3`, without sample content. SQLite stores each user's projects, tasks, memos, deadlines, settings, and revision number. Local access tokens are stored as SHA-256 hashes. Each save updates the workspace in a transaction; a revision mismatch returns HTTP 409. Browser localStorage remembers the login token, so sign out when using a shared device.
+
+Legacy database upgrades back up the database and preserve the original tables. Restarting the server does not clear data. Stop the server before copying or replacing database files for backup or recovery. Keep databases, backups, and credentials out of GitHub.
 
 ## API
 
-`GET /api/data` 读取工作空间；`PUT /api/data` 保存完整工作空间及当前 `revision`。两者均需要 `Authorization: Bearer <token>`，PUT 使用 JSON，最大 5 MB。工作空间包含 `userId`、`projects`、`tasks`、`memos`、`markers`、`settings`、`revision`。服务端检查身份、字段及版本。
+`GET /api/data` reads the workspace. `PUT /api/data` saves the complete workspace with its current `revision`. Both require `Authorization: Bearer <token>`. PUT accepts JSON up to 5 MB.
 
-## 部署与日历
+A workspace contains `userId`, `projects`, `tasks`, `memos`, `markers`, `settings`, and `revision`. The server validates the user identity, fields, and revision.
 
-- [Vercel + Supabase 部署](DEPLOY.md)
-- [Google Calendar 本地配置及限制](CALENDAR.md)
+## Deployment and calendars
 
-口令登录是当前的访问控制方式，没有自助注册、密码找回或完整账户管理。公开服务应使用 HTTPS，并在服务端配置独立强口令。
+- [Vercel + Supabase deployment guide (Chinese)](DEPLOY.md)
+- [Local Google Calendar setup and limitations (Chinese)](CALENDAR.md)
 
-## 开发与验证
+Access tokens are the current authentication mechanism. Self-service registration, password recovery, and full account management are not implemented. Use HTTPS and configure separate strong tokens on the server for a public deployment.
+
+## Development and testing
 
 ```sh
 python3 -m pip install -r requirements.txt
@@ -65,10 +69,10 @@ python3 -m unittest discover -s tests -p 'test_*.py'
 node --test tests/regressions.cjs
 ```
 
-Node.js 18+ 用于前端回归测试。后端测试使用临时数据库和临时本机端口，不修改本地用户数据。`requirements.txt` 提供云端 PostgreSQL 适配依赖。
+Frontend regression tests require Node.js 18+. Backend tests use temporary databases and local ports without modifying your workspace data. `requirements.txt` supplies the PostgreSQL dependency for cloud deployment.
 
-欢迎通过 Issue 反馈问题，或通过 Pull Request 贡献改进。请说明复现步骤和验证结果，勿附带个人日历、数据库或密钥。
+Issues and pull requests are welcome. Include steps to reproduce a problem and relevant validation results. Do not attach private calendar data, databases, or credentials.
 
-## 许可证
+## License
 
 [MIT](LICENSE) © 2026 Jiayixu17
