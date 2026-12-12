@@ -1,0 +1,11 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "python3 scripts/build_static.py",
+  "outputDirectory": "public",
+  "functions": {
+    "api/data.py": {
+      "maxDuration": 30,
+      "excludeFiles": "{data/**,tests/**,.git/**,.env*,.venv/**,node_modules/**}"
+    }
+  }
+}
